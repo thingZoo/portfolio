@@ -1,0 +1,206 @@
+'use strict';
+
+const detailsHeader = document.querySelector('.details-header');
+const detailLinks = Array.from(document.querySelectorAll('.details-nav a'), link => ({
+  link,
+  section: document.querySelector(link.hash)
+}));
+let activeSection;
+let navigationFrame = 0;
+
+function updateNavigation() {
+  navigationFrame = 0;
+  const headerBottom = detailsHeader.offsetHeight + 2;
+  const current = detailLinks.findLast(item => item.section.getBoundingClientRect().top <= headerBottom)
+    ?? detailLinks[0];
+  if (current === activeSection) return;
+
+  activeSection?.link.removeAttribute('aria-current');
+  current.link.setAttribute('aria-current', 'location');
+  detailsHeader.classList.toggle('is-solid', current.section.id === 'contact');
+  activeSection = current;
+}
+
+function scheduleNavigation() {
+  if (!navigationFrame) navigationFrame = requestAnimationFrame(updateNavigation);
+}
+
+window.addEventListener('scroll', scheduleNavigation, { passive: true });
+window.addEventListener('resize', scheduleNavigation);
+const sectionResize = new ResizeObserver(scheduleNavigation);
+detailLinks.forEach(({ section }) => sectionResize.observe(section));
+updateNavigation();
+
+const workCards = Array.from(document.querySelectorAll('.work-card'));
+const filters = Array.from(document.querySelectorAll('[data-filter]'));
+
+for (const filter of filters) {
+  filter.addEventListener('click', () => {
+    filters.forEach(button => button.setAttribute('aria-pressed', String(button === filter)));
+    for (const card of workCards) {
+      card.hidden = filter.dataset.filter !== 'all' && filter.dataset.filter !== card.dataset.category;
+      if (card.hidden) card.querySelector('.work-visual').setAttribute('aria-pressed', 'false');
+    }
+  });
+}
+
+for (const visual of document.querySelectorAll('.work-visual')) {
+  const preview = visual.querySelector('.work-preview');
+  function markPreviewReady() {
+    visual.toggleAttribute('data-preview-ready', preview.naturalWidth > 0);
+  }
+  preview.addEventListener('load', markPreviewReady);
+  if (preview.complete) markPreviewReady();
+
+  visual.addEventListener('click', () => {
+    visual.setAttribute('aria-pressed', String(visual.getAttribute('aria-pressed') !== 'true'));
+  });
+}
+
+const aboutTabs = Array.from(document.querySelectorAll('.about [role="tab"]'));
+
+function activateAboutTab(active) {
+  for (const tab of aboutTabs) {
+    const selected = tab === active;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+
+for (const [index, tab] of aboutTabs.entries()) {
+  tab.addEventListener('click', () => activateAboutTab(tab));
+  tab.addEventListener('keydown', event => {
+    const last = aboutTabs.length - 1;
+    const next = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last
+    }[event.key];
+    if (next === undefined) return;
+
+    event.preventDefault();
+    activateAboutTab(aboutTabs[next]);
+    aboutTabs[next].focus();
+  });
+}
+
+const educationPages = Array.from(document.querySelectorAll('.education-pages button'));
+const educationSlides = document.querySelector('.education-slides');
+const educationItems = Array.from(educationSlides.children);
+const detailsReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let educationIndex = 0;
+let educationDrag;
+
+function scrollToEducation(index) {
+  const page = Math.max(0, Math.min(index, educationPages.length - 1));
+  educationSlides.scrollTo({
+    left: page * educationSlides.clientWidth,
+    behavior: detailsReducedMotion.matches ? 'instant' : 'smooth'
+  });
+}
+
+for (const [index, page] of educationPages.entries()) {
+  page.addEventListener('click', () => scrollToEducation(index));
+}
+
+educationSlides.addEventListener('scroll', () => {
+  if (!educationSlides.clientWidth) return;
+  const index = Math.round(educationSlides.scrollLeft / educationSlides.clientWidth);
+  if (index === educationIndex) return;
+
+  educationIndex = index;
+  for (const [pageIndex, button] of educationPages.entries()) {
+    const selected = pageIndex === educationIndex;
+    button.setAttribute('aria-pressed', String(selected));
+    educationItems[pageIndex].setAttribute('aria-hidden', String(!selected));
+  }
+}, { passive: true });
+
+educationSlides.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || event.shiftKey) return;
+  event.preventDefault();
+  educationDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    scrollLeft: educationSlides.scrollLeft,
+    index: educationIndex,
+    active: false
+  };
+  educationSlides.setPointerCapture(event.pointerId);
+});
+
+educationSlides.addEventListener('pointermove', event => {
+  if (educationDrag?.pointerId !== event.pointerId) return;
+  const distance = event.clientX - educationDrag.startX;
+  if (!educationDrag.active && Math.abs(distance) < 6) return;
+  if (!educationDrag.active) {
+    educationDrag.active = true;
+    educationSlides.classList.add('is-dragging');
+  }
+  educationSlides.scrollLeft = educationDrag.scrollLeft - distance;
+});
+
+function finishEducationDrag(event) {
+  if (educationDrag?.pointerId !== event.pointerId) return;
+  const { active, startX, index } = educationDrag;
+  educationDrag = undefined;
+  if (!active) return;
+
+  const distance = event.clientX - startX;
+  const swipeThreshold = Math.min(64, educationSlides.clientWidth * .15);
+  const moved = event.type === 'pointerup' && Math.abs(distance) >= swipeThreshold;
+  educationSlides.classList.remove('is-dragging');
+  scrollToEducation(moved ? index - Math.sign(distance) : index);
+}
+
+educationSlides.addEventListener('pointerup', finishEducationDrag);
+educationSlides.addEventListener('pointercancel', finishEducationDrag);
+educationSlides.addEventListener('lostpointercapture', finishEducationDrag);
+
+const emailLink = document.querySelector('.contact-address');
+const contactFeedback = document.querySelector('.contact-feedback');
+let feedbackTimer;
+
+document.querySelector('.copy-email').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(emailLink.textContent.trim());
+    contactFeedback.textContent = '이메일 주소를 복사했어요.';
+  } catch {
+    const address = document.createRange();
+    address.selectNodeContents(emailLink);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(address);
+    contactFeedback.textContent = '선택된 이메일 주소를 복사해 주세요.';
+  }
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => { contactFeedback.textContent = ''; }, 3000);
+});
+
+const contactEnvelope = document.querySelector('.contact-envelope');
+let sending = false;
+
+for (const link of document.querySelectorAll('.contact a[href^="mailto:"]')) {
+  link.addEventListener('click', async event => {
+    if (detailsReducedMotion.matches || !contactEnvelope.animate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (sending) return;
+
+    sending = true;
+    contactEnvelope.classList.add('is-closing');
+    const send = contactEnvelope.animate([
+      { transform: 'translate(0, 0) rotate(0)' },
+      { transform: 'translate(0, 0) rotate(0)', offset: .54, easing: 'cubic-bezier(.3, .02, .4, 1)' },
+      { transform: 'translate(115%, -25%) rotate(-20deg)' }
+    ], { duration: 960 });
+    try {
+      await send.finished;
+      window.location.assign(link.href);
+    } finally {
+      contactEnvelope.classList.remove('is-closing');
+      sending = false;
+    }
+  });
+}
