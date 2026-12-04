@@ -73,7 +73,7 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   width: var(--stamp-width);
 }
 .portrait-stamp img { width: 100%; height: auto; display: block; }
-.portrait-stamp .stamp-hover { position: absolute; inset: 0; height: 100%; opacity: 0; transition: opacity 180ms ease; }
+.portrait-stamp .stamp-hover { position: absolute; inset: 0; height: 100%; opacity: 0; transition: opacity 420ms var(--motion-glide); }
 .portrait-stamp:is(:hover,:focus-visible) .stamp-hover { opacity: 1; }
 .paper-intro {
   position: absolute;
@@ -98,7 +98,7 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
 .paper-contact a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .paper-scroll, .intro-scroll {
-  --scroll-cycle: 2.8s;
+  --scroll-cycle: 3.8s;
   position: absolute;
   inset: auto auto clamp(18px, 3.5svh, 52px) 50%;
   translate: -50% 0;
@@ -135,28 +135,25 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   height: 25%;
   border-radius: 9px;
   background: currentColor;
-  animation: scroll-wheel var(--scroll-cycle) linear infinite;
+  animation: scroll-wheel var(--scroll-cycle) var(--motion-glide) infinite;
 }
-.scroll-mouse::before, .scroll-label { animation: scroll-hint var(--scroll-cycle) linear infinite; }
+.scroll-mouse::before, .scroll-label { animation: scroll-hint var(--scroll-cycle) var(--motion-glide) infinite; }
 @keyframes scroll-wheel {
-  0%, 14% { transform: translateY(0); opacity: 1; }
-  32% { transform: translateY(62%); opacity: 1; }
-  47% { transform: translateY(100%); opacity: 1; }
-  64% { transform: translateY(148%); opacity: .5; }
-  76%, 100% { transform: translateY(148%); opacity: 0; }
+  0% { transform: translateY(0); opacity: 0; }
+  16% { transform: translateY(0); opacity: 1; }
+  68% { transform: translateY(148%); opacity: 0; }
+  100% { transform: translateY(148%); opacity: 0; }
 }
 @keyframes scroll-hint {
-  0%, 32% { opacity: 1; }
-  47% { opacity: .8; }
-  64% { opacity: .5; }
-  76%, 100% { opacity: 0; }
+  0%, 100% { opacity: .55; }
+  24%, 42% { opacity: 1; }
 }
 :is(.paper-scroll, .intro-scroll):focus-visible :is(.scroll-mouse, .scroll-label),
 :is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::before,
 :is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::after { animation: none; }
 
 .mailbox, .envelope-shadow, .envelope-foreground, .intro-skip, .intro-scroll { display: none; }
-.with-letter-motion .letter-story::after { content: ""; display: block; height: 185svh; }
+.with-letter-motion .letter-story::after { content: ""; display: block; height: 230svh; }
 .with-letter-motion .letter-stage {
   position: sticky;
   top: 0;
@@ -251,6 +248,7 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   border: 1px solid #fff2e880;
   border-radius: 99px;
   font-size: 14px;
+  transition: background-color var(--motion-ui) var(--motion-glide);
 }
 .intro-skip:hover { background: #fff2e81a; }
 .intro-scroll { z-index: 5; }
@@ -334,6 +332,6 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stamp-hover { transition: none !important; }
+  .portrait-stamp .stamp-hover, .intro-skip { transition: none; }
   .scroll-mouse::before, .scroll-mouse::after, .scroll-label { animation: none; }
 }

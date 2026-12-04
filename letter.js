@@ -13,6 +13,7 @@ const emptyBack = envelope.querySelector('.envelope-empty');
 const innerFlap = envelope.querySelector('.open-flap');
 const outerFlap = foreground.querySelector('.closed-flap');
 const paper = stage.querySelector('.letter-paper');
+const coverTitle = document.getElementById('hero-title');
 const scrollToWorks = story.querySelector('.paper-scroll');
 const introControls = stage.querySelector('.intro-controls');
 const introLinks = introControls.querySelectorAll('a');
@@ -25,6 +26,7 @@ let paperHeight = 0;
 let storyTop = 0;
 let travel = 0;
 let paperReady = false;
+let focusCoverAfterScroll = false;
 
 function mix(from, to, amount) {
   return from + (to - from) * amount;
@@ -50,9 +52,12 @@ function measure() {
 function renderLetter() {
   drawRequest = 0;
   const pastCoverTop = window.scrollY - storyTop - travel;
-  const coverIsReady = pastCoverTop >= -Math.max(1, travel * .02);
-  scrollToWorks.toggleAttribute('data-visible', coverIsReady && pastCoverTop < 26);
-  scrollToWorks.style.opacity = String(1 - ease(pastCoverTop, 2, 26));
+  const readyDistance = Math.max(1, travel * .02);
+  const coverIsReady = pastCoverTop >= -readyDistance;
+  const hintFadeDistance = Math.max(40, height * .08);
+  scrollToWorks.toggleAttribute('data-visible', coverIsReady && pastCoverTop < hintFadeDistance);
+  const hintOpacity = ease(pastCoverTop, -readyDistance, 0) * (1 - ease(pastCoverTop, 2, hintFadeDistance));
+  scrollToWorks.style.opacity = String(hintOpacity);
   if (reducedMotion.matches || !travel) return;
 
   const p = between(pastCoverTop + travel, 0, travel);
@@ -77,9 +82,9 @@ function renderLetter() {
   const hiddenFraction = 1 - emerge;
   const hiddenLength = hiddenFraction * slotEnvelopeWidth * .5625;
   const slotShade = ease(p, .043, .09) * (1 - ease(p, .27, .43));
-  const flap = between(p, .50, .646);
+  const flap = ease(p, .49, .68);
   const flapAngle = Math.cos(flap * Math.PI);
-  const opening = p >= .50;
+  const opening = p >= .49;
   const shadowFade = ease(p, .48, .505);
   const blur = ease(p, .29, .445);
   const boxFade = 1 - ease(p, .50, .64);
@@ -111,7 +116,7 @@ function renderLetter() {
   outerFlap.style.transform = `scaleY(${Math.max(0, flapAngle)})`;
   innerFlap.style.transform = `scaleY(${Math.max(0, -flapAngle)})`;
 
-  const extract = ease(p, .612, .93);
+  const extract = ease(p, .612, .96);
   const startScale = (envelopeWidth / width) * .95;
   // Start behind the front pocket so the printed face is uncovered as it rises.
   const pocketDepth = envelopeWidth * .5625 * .44;
@@ -134,6 +139,10 @@ function renderLetter() {
     paperReady = coverIsReady;
     paper.inert = !coverIsReady;
   }
+  if (coverIsReady && focusCoverAfterScroll) {
+    focusCoverAfterScroll = false;
+    coverTitle.focus({ preventScroll: true });
+  }
   const showIntro = p < .75;
   introLinks.forEach(link => {
     link.style.opacity = String(1 - ease(p, .55, .73));
@@ -146,6 +155,7 @@ function requestDraw() {
 }
 
 function resetMotion() {
+  focusCoverAfterScroll = false;
   const animate = !reducedMotion.matches;
   document.documentElement.classList.toggle('with-letter-motion', animate);
   paperReady = !animate;
@@ -158,12 +168,23 @@ function resetMotion() {
 function scrollToPortfolio(event) {
   event.preventDefault();
   const top = storyTop + travel;
+  const openWithMotion = event.currentTarget.classList.contains('intro-scroll')
+    && event.detail > 0 && !reducedMotion.matches;
+  focusCoverAfterScroll = openWithMotion;
+  if (openWithMotion) {
+    window.scrollTo({ top, behavior: 'smooth' });
+    return;
+  }
+
   window.scrollTo({ top, behavior: 'instant' });
   renderLetter();
-  document.getElementById('hero-title').focus({ preventScroll: true });
+  coverTitle.focus({ preventScroll: true });
 }
 
 introLinks.forEach(link => link.addEventListener('click', scrollToPortfolio));
+for (const type of ['wheel', 'pointerdown', 'keydown']) {
+  window.addEventListener(type, () => { focusCoverAfterScroll = false; }, { passive: true });
+}
 window.addEventListener('scroll', requestDraw, { passive: true });
 window.addEventListener('resize', () => {
   measure();

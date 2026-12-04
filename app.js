@@ -1,6 +1,7 @@
 'use strict';
 
 const detailsHeader = document.querySelector('.details-header');
+const detailsReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const detailLinks = Array.from(document.querySelectorAll('.details-nav a'), link => ({
   link,
   section: document.querySelector(link.hash)
@@ -31,16 +32,32 @@ const sectionResize = new ResizeObserver(scheduleNavigation);
 detailLinks.forEach(({ section }) => sectionResize.observe(section));
 updateNavigation();
 
+function revealDetails(element, previousAnimation) {
+  previousAnimation?.cancel();
+  if (detailsReducedMotion.matches || !element.animate) return;
+
+  const easing = getComputedStyle(element).getPropertyValue('--motion-settle').trim();
+  return element.animate([
+    { opacity: .55, transform: 'translateY(6px)' },
+    { opacity: 1, transform: 'translateY(0)' }
+  ], { duration: 360, easing });
+}
+
+const workGrid = document.querySelector('.work-grid');
 const workCards = Array.from(document.querySelectorAll('.work-card'));
 const filters = Array.from(document.querySelectorAll('[data-filter]'));
+let workReveal;
 
 for (const filter of filters) {
   filter.addEventListener('click', () => {
+    if (filter.getAttribute('aria-pressed') === 'true') return;
+
     filters.forEach(button => button.setAttribute('aria-pressed', String(button === filter)));
     for (const card of workCards) {
       card.hidden = filter.dataset.filter !== 'all' && filter.dataset.filter !== card.dataset.category;
       if (card.hidden) card.querySelector('.work-visual').setAttribute('aria-pressed', 'false');
     }
+    workReveal = revealDetails(workGrid, workReveal);
   });
 }
 
@@ -58,18 +75,26 @@ for (const visual of document.querySelectorAll('.work-visual')) {
 }
 
 const aboutTabs = Array.from(document.querySelectorAll('.about [role="tab"]'));
+let aboutReveal;
 
-function activateAboutTab(active) {
+function activateAboutTab(active, animate = false) {
+  if (active.getAttribute('aria-selected') === 'true') return;
+
   for (const tab of aboutTabs) {
     const selected = tab === active;
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
   }
+  aboutReveal?.cancel();
+  if (animate) {
+    const panel = document.getElementById(active.getAttribute('aria-controls'));
+    aboutReveal = revealDetails(panel);
+  }
 }
 
 for (const [index, tab] of aboutTabs.entries()) {
-  tab.addEventListener('click', () => activateAboutTab(tab));
+  tab.addEventListener('click', event => activateAboutTab(tab, event.detail > 0));
   tab.addEventListener('keydown', event => {
     const last = aboutTabs.length - 1;
     const next = {
@@ -86,10 +111,15 @@ for (const [index, tab] of aboutTabs.entries()) {
   });
 }
 
+detailsReducedMotion.addEventListener('change', () => {
+  if (!detailsReducedMotion.matches) return;
+  workReveal?.cancel();
+  aboutReveal?.cancel();
+});
+
 const educationPages = Array.from(document.querySelectorAll('.education-pages button'));
 const educationSlides = document.querySelector('.education-slides');
 const educationItems = Array.from(educationSlides.children);
-const detailsReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let educationIndex = 0;
 let educationDrag;
 
@@ -188,17 +218,24 @@ for (const link of document.querySelectorAll('.contact a[href^="mailto:"]')) {
     event.preventDefault();
     if (sending) return;
 
+    const style = getComputedStyle(contactEnvelope);
+    const foldDuration = parseFloat(style.getPropertyValue('--envelope-fold-duration'));
+    const foldEnd = foldDuration + 24;
+    const duration = foldEnd + 560;
+    const easing = style.getPropertyValue('--motion-glide').trim();
+
     sending = true;
     contactEnvelope.classList.add('is-closing');
     const send = contactEnvelope.animate([
-      { transform: 'translate(0, 0) rotate(0)' },
-      { transform: 'translate(0, 0) rotate(0)', offset: .54, easing: 'cubic-bezier(.3, .02, .4, 1)' },
-      { transform: 'translate(115%, -25%) rotate(-20deg)' }
-    ], { duration: 960 });
+      { transform: 'translate(0, 0) rotate(0)', opacity: 1 },
+      { transform: 'translate(0, 0) rotate(0)', opacity: 1, offset: foldEnd / duration, easing },
+      { transform: 'translate(115%, -25%) rotate(-16deg)', opacity: 0 }
+    ], { duration, fill: 'forwards' });
     try {
       await send.finished;
       window.location.assign(link.href);
     } finally {
+      send.cancel();
       contactEnvelope.classList.remove('is-closing');
       sending = false;
     }
