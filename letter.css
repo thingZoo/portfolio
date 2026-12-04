@@ -28,6 +28,9 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
 .letter-story {
   --letter-height: max(100svh, 510px);
   --paper-lace-width: clamp(24px, min(5vw, 9svh), 132px);
+  --letter-travel: 285svh;
+  --cover-hold: 82svh;
+  position: relative;
 }
 .letter-paper {
   position: relative;
@@ -152,8 +155,19 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
 :is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::before,
 :is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::after { animation: none; }
 
-.mailbox, .envelope-shadow, .envelope-foreground, .intro-skip, .intro-scroll { display: none; }
-.with-letter-motion .letter-story::after { content: ""; display: block; height: 230svh; }
+.mailbox, .envelope-shadow, .envelope-foreground, .intro-skip, .intro-scroll, .cover-stop { display: none; }
+.with-letter-motion .letter-story::after {
+  content: "";
+  display: block;
+  height: calc(var(--letter-travel) + var(--cover-hold));
+}
+.with-letter-motion .cover-stop {
+  /* Marks where the full-size cover begins, before the reading space. */
+  display: block;
+  position: absolute;
+  inset: var(--letter-travel) 0 auto;
+  pointer-events: none;
+}
 .with-letter-motion .letter-stage {
   position: sticky;
   top: 0;
