@@ -11,9 +11,40 @@ const aboutLinks = Array.from(aboutNavigation.querySelectorAll('a'), link => ({
   link,
   section: document.querySelector(link.hash)
 }));
+const aboutScene = aboutNavigation.closest('.about-scene');
+const aboutSection = aboutScene.closest('.about');
+const aboutViewport = aboutScene.querySelector('.about-viewport');
+const aboutScrollUnits = aboutLinks.length - .5;
 let activeSection = detailLinks[0];
-let activeAboutSection = aboutLinks[0];
+let activeAboutIndex = 0;
+let aboutReveal;
 let navigationFrame = 0;
+
+aboutLinks.slice(1).forEach(({ section }) => { section.hidden = true; });
+aboutSection.style.setProperty('--about-scroll-units', aboutScrollUnits);
+aboutSection.classList.add('has-scroll-panels');
+
+function aboutStepLength() {
+  return (aboutSection.offsetHeight - aboutScene.offsetHeight) / aboutScrollUnits;
+}
+
+function showAboutPanel(index, { fromScroll = false } = {}) {
+  if (index === activeAboutIndex) return;
+
+  const previous = aboutLinks[activeAboutIndex];
+  const chapter = aboutLinks[index];
+  const readingBackwards = fromScroll && index < activeAboutIndex;
+  const moveFocus = previous.section.contains(document.activeElement);
+  previous.link.removeAttribute('aria-current');
+  previous.section.hidden = true;
+  chapter.link.setAttribute('aria-current', 'location');
+  chapter.section.hidden = false;
+  activeAboutIndex = index;
+
+  aboutViewport.scrollTop = readingBackwards ? aboutViewport.scrollHeight : 0;
+  if (moveFocus) chapter.link.focus({ preventScroll: true });
+  aboutReveal = revealDetails(chapter.section, aboutReveal);
+}
 
 function updateNavigation() {
   navigationFrame = 0;
@@ -29,14 +60,9 @@ function updateNavigation() {
 
   if (current.section.id !== 'about') return;
 
-  const aboutNavigationBottom = aboutNavigation.getBoundingClientRect().bottom + 2;
-  const chapter = aboutLinks.findLast(item => item.section.getBoundingClientRect().top <= aboutNavigationBottom)
-    ?? aboutLinks[0];
-  if (chapter === activeAboutSection) return;
-
-  activeAboutSection.link.removeAttribute('aria-current');
-  chapter.link.setAttribute('aria-current', 'location');
-  activeAboutSection = chapter;
+  const offset = Math.max(0, detailsHeader.offsetHeight - aboutSection.getBoundingClientRect().top);
+  const index = Math.min(aboutLinks.length - 1, Math.round(offset / aboutStepLength()));
+  showAboutPanel(index, { fromScroll: true });
 }
 
 function scheduleNavigation() {
@@ -46,8 +72,8 @@ function scheduleNavigation() {
 window.addEventListener('scroll', scheduleNavigation, { passive: true });
 window.addEventListener('resize', scheduleNavigation);
 const sectionResize = new ResizeObserver(scheduleNavigation);
-sectionResize.observe(aboutNavigation);
-[...detailLinks, ...aboutLinks].forEach(({ section }) => sectionResize.observe(section));
+sectionResize.observe(aboutScene);
+detailLinks.forEach(({ section }) => sectionResize.observe(section));
 updateNavigation();
 
 function revealDetails(element, previousAnimation) {
@@ -60,6 +86,31 @@ function revealDetails(element, previousAnimation) {
     { opacity: 1, transform: 'translateY(0)' }
   ], { duration: 360, easing });
 }
+
+function goToAboutPanel(index) {
+  const start = aboutSection.getBoundingClientRect().top + window.scrollY - detailsHeader.offsetHeight;
+  window.scrollTo({ top: start + index * aboutStepLength(), behavior: 'instant' });
+  showAboutPanel(index);
+  aboutViewport.scrollTop = 0;
+  scheduleNavigation();
+}
+
+for (const [index, { link }] of aboutLinks.entries()) {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    goToAboutPanel(index);
+  });
+}
+
+function restoreAboutPanel() {
+  const index = aboutLinks.findIndex(({ link }) => link.hash === location.hash);
+  if (index >= 0) goToAboutPanel(index);
+}
+window.addEventListener('hashchange', restoreAboutPanel);
+window.addEventListener('load', restoreAboutPanel, { once: true });
 
 const workGrid = document.querySelector('.work-grid');
 const workCards = Array.from(document.querySelectorAll('.work-card'));
@@ -95,6 +146,7 @@ for (const visual of document.querySelectorAll('.work-visual')) {
 detailsReducedMotion.addEventListener('change', () => {
   if (!detailsReducedMotion.matches) return;
   workReveal?.cancel();
+  aboutReveal?.cancel();
 });
 
 const educationPages = Array.from(document.querySelectorAll('.education-pages button'));
