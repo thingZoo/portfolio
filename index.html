@@ -174,16 +174,18 @@
         </div>
       </section>
       <section class="detail-section about" id="about" aria-labelledby="about-title">
-        <div class="detail-wrap">
-          <div class="detail-section-heading">
+        <div class="about-navigation">
+          <div class="detail-wrap detail-section-heading">
             <h2 id="about-title"><img src="design/about-title.svg" width="125" height="49" alt="About"></h2>
-            <div class="detail-options" role="tablist" aria-label="소개 메뉴">
-              <button type="button" role="tab" id="profile-tab" aria-controls="profile-panel" aria-selected="true">Profile</button>
-              <button type="button" role="tab" id="skill-tab" aria-controls="skill-panel" aria-selected="false" tabindex="-1">Skill</button>
-              <button type="button" role="tab" id="career-tab" aria-controls="career-panel" aria-selected="false" tabindex="-1">Career</button>
-            </div>
+            <nav class="detail-options" aria-label="소개 메뉴">
+              <a href="#profile-panel" id="profile-link" aria-current="location">Profile</a>
+              <a href="#skill-panel" id="skill-link">Skill</a>
+              <a href="#career-panel" id="career-link">Career</a>
+            </nav>
           </div>
-          <div class="about-panel profile-panel" id="profile-panel" role="tabpanel" aria-labelledby="profile-tab" tabindex="0">
+        </div>
+        <div class="detail-wrap">
+          <section class="about-panel profile-panel" id="profile-panel" aria-labelledby="profile-link">
             <figure class="profile-card">
               <div class="profile-picture">
                 <img src="design/profile-card.png" width="478" height="309" alt="신혜림 프로필 카드" loading="lazy" decoding="async">
@@ -205,8 +207,8 @@
                 <p>시각적 표현력과 논리적 설계 능력을 균형 있게 갖춘 디자이너가 되고 싶습니다. 사용자 경험뿐만 아니라 브랜드의 특성과 서비스가 작동하는 구조까지 이해하며 디자인에 대한 시야를 넓히고자 합니다. 새로운 기술과 도구를 적극적으로 탐구하고, 디자인의 의도와 근거를 명확하게 설명하며 이를 실현할 수 있는 프로덕트 디자이너를 지향합니다.</p>
               </section>
             </div>
-          </div>
-          <div class="about-panel skills-grid" id="skill-panel" role="tabpanel" aria-labelledby="skill-tab" tabindex="0" hidden>
+          </section>
+          <section class="about-panel skills-grid" id="skill-panel" aria-labelledby="skill-link">
             <article class="glass-card skill-card">
               <h3><span class="figma-icon"><img src="design/figma-skill.svg" width="16" height="24" alt=""></span>Figma</h3>
               <p>오토 레이아웃과 컴포넌트를 활용해 일관된 UI를 설계, 디자인 시스템과 프로토타입을 구축합니다.</p>
@@ -231,8 +233,8 @@
               <h3><span class="skill-icons dev-icons" aria-hidden="true"><img src="design/vercel-skill.svg" width="30" height="30" alt=""><img src="design/github-skill.svg" width="24" height="24" alt=""><img src="design/supabase-skill.svg" width="30" height="30" alt=""></span>Development</h3>
               <p>AI로 GitHub, Vercel을 활용해 UI를 구현하고 프로토타입을 배포하여 실제로 동작하는 결과물까지 연결합니다.</p>
             </article>
-          </div>
-          <div class="about-panel career-grid" id="career-panel" role="tabpanel" aria-labelledby="career-tab" tabindex="0" hidden>
+          </section>
+          <section class="about-panel career-grid" id="career-panel" aria-labelledby="career-link">
             <section>
               <h3>Education</h3>
               <div class="glass-card career-card education-card">
@@ -266,7 +268,7 @@
                 <ul class="career-tags"><li>2023.04</li><li>Illustrator</li><li>Photoshop</li><li>Indesign</li></ul>
               </article>
             </section>
-          </div>
+          </section>
         </div>
       </section>
       <section class="detail-section contact" id="contact" aria-labelledby="contact-title">

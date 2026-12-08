@@ -6,7 +6,13 @@ const detailLinks = Array.from(document.querySelectorAll('.details-nav a'), link
   link,
   section: document.querySelector(link.hash)
 }));
-let activeSection;
+const aboutNavigation = document.querySelector('.about-navigation');
+const aboutLinks = Array.from(aboutNavigation.querySelectorAll('a'), link => ({
+  link,
+  section: document.querySelector(link.hash)
+}));
+let activeSection = detailLinks[0];
+let activeAboutSection = aboutLinks[0];
 let navigationFrame = 0;
 
 function updateNavigation() {
@@ -14,12 +20,23 @@ function updateNavigation() {
   const headerBottom = detailsHeader.offsetHeight + 2;
   const current = detailLinks.findLast(item => item.section.getBoundingClientRect().top <= headerBottom)
     ?? detailLinks[0];
-  if (current === activeSection) return;
+  if (current !== activeSection) {
+    activeSection?.link.removeAttribute('aria-current');
+    current.link.setAttribute('aria-current', 'location');
+    detailsHeader.classList.toggle('is-solid', current.section.id === 'contact');
+    activeSection = current;
+  }
 
-  activeSection?.link.removeAttribute('aria-current');
-  current.link.setAttribute('aria-current', 'location');
-  detailsHeader.classList.toggle('is-solid', current.section.id === 'contact');
-  activeSection = current;
+  if (current.section.id !== 'about') return;
+
+  const aboutNavigationBottom = aboutNavigation.getBoundingClientRect().bottom + 2;
+  const chapter = aboutLinks.findLast(item => item.section.getBoundingClientRect().top <= aboutNavigationBottom)
+    ?? aboutLinks[0];
+  if (chapter === activeAboutSection) return;
+
+  activeAboutSection.link.removeAttribute('aria-current');
+  chapter.link.setAttribute('aria-current', 'location');
+  activeAboutSection = chapter;
 }
 
 function scheduleNavigation() {
@@ -29,7 +46,8 @@ function scheduleNavigation() {
 window.addEventListener('scroll', scheduleNavigation, { passive: true });
 window.addEventListener('resize', scheduleNavigation);
 const sectionResize = new ResizeObserver(scheduleNavigation);
-detailLinks.forEach(({ section }) => sectionResize.observe(section));
+sectionResize.observe(aboutNavigation);
+[...detailLinks, ...aboutLinks].forEach(({ section }) => sectionResize.observe(section));
 updateNavigation();
 
 function revealDetails(element, previousAnimation) {
@@ -74,47 +92,9 @@ for (const visual of document.querySelectorAll('.work-visual')) {
   });
 }
 
-const aboutTabs = Array.from(document.querySelectorAll('.about [role="tab"]'));
-let aboutReveal;
-
-function activateAboutTab(active, animate = false) {
-  if (active.getAttribute('aria-selected') === 'true') return;
-
-  for (const tab of aboutTabs) {
-    const selected = tab === active;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
-  }
-  aboutReveal?.cancel();
-  if (animate) {
-    const panel = document.getElementById(active.getAttribute('aria-controls'));
-    aboutReveal = revealDetails(panel);
-  }
-}
-
-for (const [index, tab] of aboutTabs.entries()) {
-  tab.addEventListener('click', event => activateAboutTab(tab, event.detail > 0));
-  tab.addEventListener('keydown', event => {
-    const last = aboutTabs.length - 1;
-    const next = {
-      ArrowLeft: index === 0 ? last : index - 1,
-      ArrowRight: index === last ? 0 : index + 1,
-      Home: 0,
-      End: last
-    }[event.key];
-    if (next === undefined) return;
-
-    event.preventDefault();
-    activateAboutTab(aboutTabs[next]);
-    aboutTabs[next].focus();
-  });
-}
-
 detailsReducedMotion.addEventListener('change', () => {
   if (!detailsReducedMotion.matches) return;
   workReveal?.cancel();
-  aboutReveal?.cancel();
 });
 
 const educationPages = Array.from(document.querySelectorAll('.education-pages button'));

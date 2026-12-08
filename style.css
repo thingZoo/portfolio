@@ -150,7 +150,7 @@ button:enabled { cursor: pointer; }
   flex-wrap: wrap;
   gap: 0 calc(32 * var(--design-unit));
 }
-.detail-options button {
+.detail-options :is(button, a) {
   border: 0;
   border-bottom: 2px solid transparent;
   padding: calc(12 * var(--design-unit)) 0;
@@ -162,8 +162,8 @@ button:enabled { cursor: pointer; }
   transition: color var(--motion-ui) var(--motion-glide),
     border-color var(--motion-ui) var(--motion-glide);
 }
-.detail-options button:is(:hover, :focus-visible) { color: var(--details-ink); }
-.detail-options button:is([aria-pressed="true"], [aria-selected="true"]) {
+.detail-options :is(button, a):is(:hover, :focus-visible) { color: var(--details-ink); }
+.detail-options :is([aria-pressed="true"], [aria-current]) {
   border-color: currentColor;
   color: var(--details-ink);
   font-weight: 500;
@@ -273,15 +273,39 @@ button:enabled { cursor: pointer; }
 .work-link img { display: block; width: calc(24 * var(--design-unit)); height: auto; }
 
 .about, .contact { padding-block: calc(106 * var(--design-unit)) calc(96 * var(--design-unit)); }
-.about { background: var(--details-brown) url("design/paper-texture.png") center / cover; }
-.about-panel { word-break: keep-all; overflow-wrap: anywhere; }
+.about {
+  --about-nav-height: calc(62 * var(--design-unit) + 20px);
+  background: var(--details-brown) url("design/paper-texture.png") center top / 100vw auto repeat-y;
+}
+.about-navigation {
+  position: sticky;
+  top: var(--details-header-height);
+  z-index: 3;
+  background: var(--details-brown) url("design/paper-texture.png") center top / 100vw auto;
+}
+.about-navigation .detail-section-heading {
+  min-height: var(--about-nav-height);
+  align-items: center;
+}
+.about-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.about-panel {
+  min-height: calc(100svh - var(--details-header-height) - var(--about-nav-height));
+  align-content: center;
+  padding-block: clamp(32px, 3.8vw, 72px);
+  scroll-margin-top: calc(var(--details-header-height) + var(--about-nav-height));
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .about-panel :is(h3, h4, p) { margin: 0; }
 .profile-panel {
   display: grid;
   grid-template-columns: minmax(0, 43%) minmax(0, 1fr);
   align-items: center;
   column-gap: clamp(20px, 5vw, 96px);
-  margin-top: calc(56 * var(--design-unit));
 }
 .profile-card {
   width: min(100%, calc(488 * var(--design-unit)));
@@ -334,7 +358,6 @@ button:enabled { cursor: pointer; }
 .skills-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: calc(49 * var(--design-unit)) calc(20 * var(--design-unit));
-  margin-top: calc(129 * var(--design-unit));
 }
 .glass-card {
   border: 1px solid rgb(250 250 250 / 8%);
@@ -380,7 +403,6 @@ button:enabled { cursor: pointer; }
   align-items: start;
   gap: calc(54 * var(--design-unit));
   padding-right: calc(54 * var(--design-unit));
-  margin-top: calc(150 * var(--design-unit));
 }
 .career-grid section > h3 {
   margin: 0 0 var(--heading-copy-gap) calc(20 * var(--design-unit));
@@ -595,11 +617,11 @@ button:enabled { cursor: pointer; }
   .work-card { gap: 12px; }
   .work-copy > div:first-child { max-width: none; }
   .profile-panel, .contact-layout, .career-grid { grid-template-columns: minmax(0, 1fr); }
-  .profile-panel { row-gap: 64px; margin-top: 32px; }
+  .profile-panel { row-gap: 64px; }
   .profile-card { width: min(100%, 390px); justify-self: center; }
   .profile-card figcaption { margin-top: 15px; }
   .profile-copy { max-width: none; gap: 28px; }
-  .skills-grid, .career-grid { margin-top: 32px; gap: 20px; }
+  .skills-grid, .career-grid { gap: 20px; }
   .career-grid { padding-right: 0; }
   .career-grid section > h3 { margin-left: 0; }
   .contact-layout { margin-top: 30px; gap: clamp(20px, 7.5vw, 32px); }
