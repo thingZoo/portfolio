@@ -161,7 +161,7 @@ button:enabled { cursor: pointer; }
   min-height: 44px;
   padding-block: .5em;
   color: rgb(249 249 249 / 80%);
-  font-size: calc(var(--header-type) - clamp(2px, .2vw, 4px));
+  font-size: calc(var(--header-type) - clamp(2px, .2vw, 4px) - 4px);
   line-height: 1.125;
   transition: color var(--motion-ui) var(--motion-glide);
 }
