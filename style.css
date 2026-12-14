@@ -104,7 +104,6 @@ button:enabled { cursor: pointer; }
   background: var(--details-pink);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 460ms var(--motion-glide);
   pointer-events: none;
 }
 .back-to-top {
@@ -346,6 +345,7 @@ button:enabled { cursor: pointer; }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   scrollbar-width: thin;
   scrollbar-color: rgb(250 250 250 / 28%) transparent;
 }

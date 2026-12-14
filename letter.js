@@ -1,6 +1,7 @@
 'use strict';
 
 const story = document.querySelector('.letter-story');
+const portfolioDetails = document.querySelector('.portfolio-details');
 const stage = story.querySelector('.letter-stage');
 const mailbox = stage.querySelector('.mailbox');
 const sharpMailbox = mailbox.querySelector('.mailbox-sharp');
@@ -138,64 +139,59 @@ function finishIntro(focus = false) {
   document.documentElement.classList.remove('with-letter-motion');
   paper.removeAttribute('style');
   paper.inert = false;
+  portfolioDetails.inert = false;
   if (focus) coverTitle.focus({ preventScroll: true });
 }
 
-function openLetter(keyboard = false) {
-  if (!introPending || animationFrame) return;
-  const start = performance.now();
-  introControls.querySelector('.intro-scroll').style.visibility = 'hidden';
+// Ignore the tail of a gesture that began during playback, but allow a new
+// gesture as soon as the cover is ready.
+function consumeIntroWheel() {
+  const now = performance.now();
+  if (!introPending && now - lastIntroWheel > 140) return false;
+  lastIntroWheel = now;
+  return true;
+}
+
+async function openLetter() {
+  // Do not run through a blank envelope on a cold connection.
+  const artwork = stage.querySelectorAll('.mailbox img, .envelope-shadow img, .envelope-foreground img, h1 img');
+  const ready = Promise.allSettled(Array.from(artwork, image => image.decode()));
+  // A stalled request must never leave the page locked indefinitely.
+  const fallback = setTimeout(() => finishIntro(), 10000);
+  await ready;
+  clearTimeout(fallback);
+  if (!introPending) return;
+  let previous;
+  let elapsed = 0;
   function play(now) {
-    if (now - start >= introDuration) return finishIntro(keyboard);
-    renderLetter(Math.max(0, now - start));
+    // Pause the timeline across tab switches and long rendering stalls.
+    if (previous !== undefined) elapsed += Math.min(64, now - previous);
+    previous = now;
+    if (elapsed >= introDuration) return finishIntro();
+    renderLetter(elapsed);
     animationFrame = requestAnimationFrame(play);
   }
   animationFrame = requestAnimationFrame(play);
 }
 
-function consumeIntroWheel(delta) {
-  const now = performance.now();
-  if (!introPending && now - lastIntroWheel > 200) return false;
-  lastIntroWheel = now;
-  if (delta > 0) openLetter();
-  return true;
-}
-
 if (introPending) {
   document.documentElement.classList.add('with-letter-motion');
   paper.inert = true;
+  portfolioDetails.inert = true;
+  window.scrollTo({ top: 0, behavior: 'instant' });
   measure();
   renderLetter(0);
-  stageResize = new ResizeObserver(() => {
-    measure();
-    if (!animationFrame) renderLetter(0);
-  });
+  stageResize = new ResizeObserver(measure);
   stageResize.observe(stage);
-  introControls.addEventListener('click', event => {
-    const link = event.target.closest('a');
-    if (!link) return;
+  introControls.querySelector('.intro-skip').addEventListener('click', event => {
     event.preventDefault();
-    if (link.classList.contains('intro-skip')) finishIntro(event.detail === 0);
-    else openLetter(event.detail === 0);
+    finishIntro(event.detail === 0);
   });
+  document.querySelector('.skip').addEventListener('click', () => finishIntro());
   window.addEventListener('keydown', event => {
-    if (!introPending || event.metaKey || event.altKey || event.ctrlKey) return;
-    if (['ArrowDown', 'PageDown', ' '].includes(event.key)) {
-      event.preventDefault();
-      openLetter(true);
-    }
-    if (event.key === 'Escape') finishIntro(true);
+    if (introPending && event.key === 'Escape') finishIntro(true);
   });
-  let touchY;
-  stage.addEventListener('touchstart', event => {
-    touchY = event.touches[0].clientY;
-  }, { passive: true });
-  stage.addEventListener('touchmove', event => {
-    if (introPending && event.touches.length === 1 && touchY - event.touches[0].clientY > 12) openLetter();
-  }, { passive: true });
-  // Direct navigation, including the skip link, must never replay the mailbox.
-  window.addEventListener('scroll', () => {
-    if (window.scrollY > 1) finishIntro();
-  }, { passive: true });
+  window.addEventListener('hashchange', () => finishIntro(), { once: true });
   reducedMotion.addEventListener('change', () => finishIntro(), { once: true });
+  openLetter();
 }

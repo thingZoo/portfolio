@@ -17,6 +17,8 @@ const aboutLinks = Array.from(aboutNavigation.querySelectorAll('a'), link => ({
 const aboutScene = aboutNavigation.closest('.about-scene');
 const aboutSection = aboutScene.closest('.about');
 const aboutViewport = aboutScene.querySelector('.about-viewport');
+const workGrid = document.querySelector('.work-grid');
+const projectHeading = document.querySelector('#works .detail-section-heading');
 const aboutScrollUnits = aboutLinks.length - 1;
 let activeSection = detailLinks[0];
 let activeAboutIndex = 0;
@@ -65,14 +67,44 @@ function aboutBounds() {
   return { first, last, pinned: window.scrollY >= first - 2 && window.scrollY <= last + 2 };
 }
 
-function remainingInPanel(direction) {
-  const overflow = aboutLinks[activeAboutIndex].section.offsetHeight - aboutViewport.clientHeight;
-  return direction > 0 ? overflow - aboutViewport.scrollTop : aboutViewport.scrollTop;
+// Measure the panel itself. The reveal transform can temporarily add 12px
+// to scrollHeight, and a fractional pixel at the edge must not trap a gesture.
+function panelOverflow() {
+  const panel = aboutLinks[activeAboutIndex].section;
+  const height = Math.min(panel.offsetHeight, aboutViewport.scrollHeight);
+  const overflow = Math.max(0, height - aboutViewport.clientHeight);
+  return overflow < parseFloat(getComputedStyle(panel).paddingBottom) - 16 ? 0 : overflow;
 }
 
-// A trackpad keeps emitting wheel events as it coasts. Only a quiet gap or a
-// reversal starts a new gesture, even if the first transition finished long ago.
+function remainingInPanel(direction) {
+  const max = panelOverflow();
+  const top = Math.min(max, Math.max(0, aboutViewport.scrollTop));
+  return direction > 0 ? max - top : top;
+}
+
+// Ignore inertia after one tab change. A new push can start before the
+// trackpad has completely stopped sending the previous gesture's tiny tail.
 let gesture;
+function trackGesture(delta, now) {
+  const amount = Math.abs(delta);
+  const direction = Math.sign(delta);
+  const renewed = gesture && now - gesture.start > 320 &&
+    now - gesture.lastStrong > 100 && gesture.amount <= 3 && amount > 3;
+  if (!gesture || gesture.direction !== direction || now - gesture.last > 140 || renewed) {
+    gesture = { direction, distance: 0, start: now, lastStrong: now };
+  }
+  gesture.last = now;
+  gesture.amount = amount;
+  if (amount > 3) gesture.lastStrong = now;
+  gesture.distance += amount;
+}
+
+// A short or landscape viewport may need to scroll through the cover first.
+function atFullCover() {
+  return !introPending && !detailsReducedMotion.matches && window.scrollY <= 1 &&
+    story.offsetHeight <= innerHeight + 2;
+}
+
 function onWheel(event) {
   if (event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey ||
       event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
@@ -80,32 +112,43 @@ function onWheel(event) {
   const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
   const delta = event.deltaY * unit * .78;
   swipe = undefined;
-  if (consumeIntroWheel(delta)) {
+  if (consumeIntroWheel()) {
     event.preventDefault();
     return;
   }
 
   const direction = Math.sign(delta);
   const now = performance.now();
-  if (!gesture || gesture.direction !== direction || now - gesture.last > 210) {
-    gesture = { direction, distance: 0 };
-  }
-  gesture.last = now;
-  gesture.distance += Math.abs(delta);
+  trackGesture(delta, now);
   if (gesture.consumed) {
     event.preventDefault();
+    return;
+  }
+
+  if (direction > 0 && atFullCover()) {
+    event.preventDefault();
+    if (gesture.distance >= 5) {
+      gesture.consumed = true;
+      glideTo(detailLinks[0].section, false);
+    }
     return;
   }
 
   const { first, last, pinned } = aboutBounds();
   let surface = document.scrollingElement;
   if (pinned) {
-    if (remainingInPanel(direction) > 1) {
+    // A second gesture may arrive while the last few pixels are still easing.
+    if (!gesture.reading && wheelMotion?.surface === aboutViewport &&
+        Math.abs(wheelMotion.target - (direction > 0 ? panelOverflow() : 0)) <= 3) {
+      aboutViewport.scrollTop = wheelMotion.target;
+      stopScrolling();
+    }
+    if (remainingInPanel(direction) > 3) {
       surface = aboutViewport;
       gesture.reading = true;
     } else if (gesture.reading || aboutLinks[activeAboutIndex + direction]) {
       event.preventDefault();
-      if (!gesture.reading && gesture.distance >= 12) {
+      if (!gesture.reading && gesture.distance >= 5) {
         gesture.consumed = true;
         stepAbout(direction);
       }
@@ -114,7 +157,7 @@ function onWheel(event) {
   }
 
   const position = surface.scrollTop;
-  const end = surface.scrollHeight - surface.clientHeight;
+  const end = surface === aboutViewport ? panelOverflow() : surface.scrollHeight - surface.clientHeight;
   if (delta < 0 ? position <= 0 : position >= end) return stopScrolling();
 
   event.preventDefault();
@@ -147,26 +190,38 @@ function stepAbout(direction) {
 let swipe;
 window.addEventListener('touchstart', event => {
   gesture = undefined;
-  if (event.touches.length !== 1) {
+  if (introPending || event.touches.length !== 1) {
     swipe = undefined;
     return;
   }
   const { clientX, clientY } = event.touches[0];
   const { first, last, pinned } = aboutBounds();
-  swipe = { clientX, clientY, pinned, first, last, start: window.scrollY };
+  swipe = { clientX, clientY, pinned, first, last, start: window.scrollY, cover: atFullCover() };
 }, { passive: true });
 
 window.addEventListener('touchmove', event => {
-  if (!swipe?.pinned || !event.cancelable || event.touches.length !== 1) return;
+  if (!swipe || event.touches.length !== 1) return;
   const dy = swipe.clientY - event.touches[0].clientY;
   if (Math.abs(dy) <= Math.abs(swipe.clientX - event.touches[0].clientX)) return;
+  if (swipe.cover && dy > 0 && event.cancelable) {
+    event.preventDefault();
+    if (!swipe.mode && dy >= 32) {
+      swipe.mode = 'project';
+      glideTo(detailLinks[0].section, false);
+    }
+    return;
+  }
+  if (!swipe.pinned) return;
   const direction = Math.sign(dy);
   if (!swipe.mode) {
-    if (remainingInPanel(direction) > 1) swipe.mode = 'read';
-    else swipe.mode = aboutLinks[activeAboutIndex + direction] ? 'step' : 'leave';
+    if (remainingInPanel(direction) > 3) {
+      swipe.mode = aboutViewport.contains(event.target) ? 'read' : 'drag';
+      swipe.scrollTop = aboutViewport.scrollTop;
+    } else swipe.mode = aboutLinks[activeAboutIndex + direction] ? 'step' : 'leave';
   }
   if (swipe.mode === 'read' || swipe.mode === 'leave') return;
-  event.preventDefault();
+  if (event.cancelable) event.preventDefault();
+  if (swipe.mode === 'drag') aboutViewport.scrollTop = swipe.scrollTop + dy;
   if (swipe.mode === 'step' && Math.abs(dy) >= 32 && aboutLinks[activeAboutIndex + direction]) {
     swipe.mode = 'done';
     stepAbout(direction);
@@ -177,7 +232,7 @@ function clearGesture() {
   swipe = undefined;
   gesture = undefined;
 }
-for (const type of ['click', 'keydown', 'popstate', 'touchcancel']) {
+for (const type of ['pointerdown', 'click', 'keydown', 'popstate', 'touchcancel', 'resize']) {
   window.addEventListener(type, clearGesture, { capture: true });
 }
 window.addEventListener('scroll', () => {
@@ -185,7 +240,8 @@ window.addEventListener('scroll', () => {
   // Stop native touch momentum at the entrance or end of a long panel.
   const { first, last, start, mode } = swipe;
   let boundary;
-  if (mode === 'read') boundary = start;
+  if (mode === 'read' || mode === 'drag' || mode === 'step') boundary = start;
+  else if (mode === 'done') boundary = first + activeAboutIndex * aboutStepLength();
   else if (start < first - 2 && window.scrollY >= first) boundary = first;
   else if (start > last + 2 && window.scrollY <= last) boundary = last;
   if (boundary !== undefined && Math.abs(window.scrollY - boundary) > 1) {
@@ -199,7 +255,7 @@ for (const type of ['pointerdown', 'touchstart', 'keydown', 'click', 'popstate',
 }
 detailsReducedMotion.addEventListener('change', stopScrolling);
 
-function glideTo(target) {
+function glideTo(target, moveFocus = true) {
   stopScrolling();
   navigationTarget = target;
   const start = window.scrollY;
@@ -219,7 +275,7 @@ function glideTo(target) {
     if (t < 1) scrollFrame = requestAnimationFrame(advance);
     else {
       stopScrolling();
-      (target.id === 'portfolio' ? coverTitle : target).focus({ preventScroll: true });
+      if (moveFocus) (target.id === 'portfolio' ? coverTitle : target).focus({ preventScroll: true });
     }
   }
   scrollFrame = requestAnimationFrame(advance);
@@ -254,6 +310,50 @@ function showAboutPanel(index, { fromScroll = false } = {}) {
   aboutReveal = revealDetails(chapter.section, aboutReveal, readingBackwards ? -12 : 12, 520);
 }
 
+// Normalize only the card list. The cover, filter controls and About keep
+// their positions on the line even when a category hides most of the cards.
+function readingPosition() {
+  const y = window.scrollY;
+  const { first, last, pinned } = aboutBounds();
+  const grid = projectHeading.getBoundingClientRect().bottom + y - detailsHeader.offsetHeight;
+  const projectLength = 2 * innerHeight;
+  const end = document.scrollingElement.scrollHeight - document.documentElement.clientHeight;
+  const total = grid + projectLength + end - first;
+  let position = y;
+  if (y > grid && y < first) {
+    position = grid + projectLength * (y - grid) / (first - grid);
+  } else if (y >= first) {
+    position = grid + projectLength + y - first;
+  }
+  // Count reading inside tall panels too. Blend the extra distance away
+  // as the main page approaches the next stop.
+  if ((pinned || y > last) && aboutViewport.scrollTop > 0) {
+    const max = panelOverflow();
+    const step = aboutStepLength();
+    const start = first + activeAboutIndex * step;
+    const span = Math.min(step, end - start);
+    if (max > 0) position += Math.min(1, aboutViewport.scrollTop / max) *
+      Math.max(0, span - Math.abs(y - start)) * .45;
+  }
+  return Math.max(0, Math.min(1, position / total));
+}
+
+let progressFrame = 0;
+let progressTime = 0;
+let progressValue = 0;
+let progressTarget = 0;
+
+function drawProgress(now) {
+  const dt = Math.min(64, Math.max(0, now - progressTime));
+  progressTime = now;
+  progressValue += (progressTarget - progressValue) * (1 - Math.exp(-dt / 115));
+  if (detailsReducedMotion.matches || Math.abs(progressTarget - progressValue) < .0001) {
+    progressValue = progressTarget;
+  }
+  readingProgress.style.transform = `scaleX(${progressValue})`;
+  progressFrame = progressValue === progressTarget ? 0 : requestAnimationFrame(drawProgress);
+}
+
 function updateNavigation() {
   navigationFrame = 0;
   const bounds = details.getBoundingClientRect();
@@ -276,17 +376,19 @@ function updateNavigation() {
     if (current.section.id === 'works' && aboutViewport.scrollTop) aboutViewport.scrollTop = 0;
   }
 
-  // Use chapter landmarks so filtering project cards never shifts the line.
-  const milestones = aboutLinks.length + 3;
-  const completed = current.section.id === 'contact' ? milestones :
-    current.section === aboutSection ? 3 + activeAboutIndex : 2;
-  readingProgress.style.transform = `scaleX(${completed / milestones})`;
+  progressTarget = readingPosition();
+  if (!progressFrame && progressValue !== progressTarget) {
+    progressTime = performance.now();
+    if (detailsReducedMotion.matches) drawProgress(progressTime);
+    else progressFrame = requestAnimationFrame(drawProgress);
+  }
 }
 
 function scheduleNavigation() {
   if (!navigationFrame) navigationFrame = requestAnimationFrame(updateNavigation);
 }
 
+aboutViewport.addEventListener('scroll', scheduleNavigation, { passive: true });
 window.addEventListener('scroll', scheduleNavigation, { passive: true });
 window.addEventListener('resize', scheduleNavigation);
 const sectionResize = new ResizeObserver(scheduleNavigation);
@@ -330,7 +432,6 @@ function restoreAboutPanel() {
 window.addEventListener('hashchange', restoreAboutPanel);
 window.addEventListener('load', restoreAboutPanel, { once: true });
 
-const workGrid = document.querySelector('.work-grid');
 const workCards = Array.from(document.querySelectorAll('.work-card'));
 if ('IntersectionObserver' in window) {
   const entrances = new IntersectionObserver(entries => {

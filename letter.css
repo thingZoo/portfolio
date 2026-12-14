@@ -98,10 +98,12 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
 .paper-contact span { margin-inline: .25em; }
 .paper-contact a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-.paper-scroll, .intro-scroll {
+.paper-scroll {
   --scroll-cycle: 3.8s;
   position: absolute;
-  inset: auto auto clamp(18px, 3.5svh, 52px) 50%;
+  z-index: 6;
+  bottom: max(clamp(18px, 3.5svh, 52px), calc(env(safe-area-inset-bottom, 0px) + 12px));
+  left: 50%;
   translate: -50% 0;
   display: grid;
   justify-items: center;
@@ -110,11 +112,6 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   color: #fff4ec;
   font-size: clamp(14px, min(1vw, 1.84svh), 22px);
   white-space: nowrap;
-}
-.paper-scroll {
-  position: absolute;
-  z-index: 6;
-  bottom: max(clamp(18px, 3.5svh, 52px), calc(env(safe-area-inset-bottom, 0px) + 12px));
 }
 .with-letter-motion .paper-scroll { visibility: hidden; }
 .scroll-mouse { width: clamp(21px, 2.46svh, 33px); aspect-ratio: 106 / 168; position: relative; }
@@ -148,11 +145,16 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   0%, 100% { opacity: .55; }
   24%, 42% { opacity: 1; }
 }
-:is(.paper-scroll, .intro-scroll):focus-visible :is(.scroll-mouse, .scroll-label),
-:is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::before,
-:is(.paper-scroll, .intro-scroll):focus-visible .scroll-mouse::after { animation: none; }
+.paper-scroll:focus-visible :is(.scroll-mouse, .scroll-label),
+.paper-scroll:focus-visible .scroll-mouse::before,
+.paper-scroll:focus-visible .scroll-mouse::after { animation: none; }
 
-.mailbox, .envelope-shadow, .envelope-foreground, .intro-skip, .intro-scroll { display: none; }
+.mailbox, .envelope-shadow, .envelope-foreground, .intro-skip { display: none; }
+html.with-letter-motion {
+  overflow: hidden;
+  overscroll-behavior: none;
+  scroll-behavior: auto;
+}
 .with-letter-motion .letter-stage {
   touch-action: pan-x pinch-zoom;
   overflow: clip;
@@ -167,7 +169,7 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
 .with-letter-motion .mailbox,
 .with-letter-motion .envelope-shadow,
 .with-letter-motion .envelope-foreground { display: block; }
-.with-letter-motion .intro-skip, .with-letter-motion .intro-scroll { display: grid; }
+.with-letter-motion .intro-skip { display: grid; }
 .mailbox {
   position: absolute;
   z-index: 1;
@@ -249,7 +251,6 @@ body { font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "A
   transition: background-color var(--motion-ui) var(--motion-glide);
 }
 .intro-skip:hover { background: #fff2e81a; }
-.intro-scroll { z-index: 5; }
 
 @media (min-width: 960px) and (min-aspect-ratio: 5/4) {
   .paper-layout { --stamp-top: calc(18.45% - var(--stamp-width) * 96 / 750); }
