@@ -17,7 +17,7 @@ const aboutLinks = Array.from(aboutNavigation.querySelectorAll('a'), link => ({
 const aboutScene = aboutNavigation.closest('.about-scene');
 const aboutSection = aboutScene.closest('.about');
 const aboutViewport = aboutScene.querySelector('.about-viewport');
-const aboutScrollUnits = aboutLinks.length - .5;
+const aboutScrollUnits = aboutLinks.length - 1;
 let activeSection = detailLinks[0];
 let activeAboutIndex = 0;
 let aboutReveal;
@@ -47,7 +47,7 @@ function stopScrolling() {
 function glideWheel(now) {
   const motion = wheelMotion;
   const { surface, position, target, time } = motion;
-  // Yield immediately to the cover pause, a scrollbar drag or a native jump.
+  // Yield to a scrollbar drag or a native jump.
   if (Math.abs(surface.scrollTop - position) > 1) return stopScrolling();
   const elapsed = Math.min(48, Math.max(0, now - time));
   const remaining = (target - position) * Math.exp(-elapsed / 115);
@@ -59,20 +59,60 @@ function glideWheel(now) {
   scrollFrame = requestAnimationFrame(glideWheel);
 }
 
+function aboutBounds() {
+  const first = aboutSection.getBoundingClientRect().top + window.scrollY - detailsHeader.offsetHeight;
+  const last = first + aboutSection.offsetHeight - aboutScene.offsetHeight;
+  return { first, last, pinned: window.scrollY >= first - 2 && window.scrollY <= last + 2 };
+}
+
+function remainingInPanel(direction) {
+  const overflow = aboutLinks[activeAboutIndex].section.offsetHeight - aboutViewport.clientHeight;
+  return direction > 0 ? overflow - aboutViewport.scrollTop : aboutViewport.scrollTop;
+}
+
+// A trackpad keeps emitting wheel events as it coasts. Only a quiet gap or a
+// reversal starts a new gesture, even if the first transition finished long ago.
+let gesture;
 function onWheel(event) {
-  if (detailsReducedMotion.matches || event.defaultPrevented || !event.cancelable ||
-      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-      Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return stopScrolling();
+  if (event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey ||
+      event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
 
   const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
   const delta = event.deltaY * unit * .78;
-  let surface = document.scrollingElement;
-  if (aboutViewport.contains(event.target) &&
-      Math.abs(aboutScene.getBoundingClientRect().top - detailsHeader.offsetHeight) < 2) {
-    const overflow = aboutLinks[activeAboutIndex].section.offsetHeight - aboutViewport.clientHeight;
-    const room = delta > 0 ? overflow - aboutViewport.scrollTop : aboutViewport.scrollTop;
-    if (room > 1) surface = aboutViewport;
+  swipe = undefined;
+  if (consumeIntroWheel(delta)) {
+    event.preventDefault();
+    return;
   }
+
+  const direction = Math.sign(delta);
+  const now = performance.now();
+  if (!gesture || gesture.direction !== direction || now - gesture.last > 210) {
+    gesture = { direction, distance: 0 };
+  }
+  gesture.last = now;
+  gesture.distance += Math.abs(delta);
+  if (gesture.consumed) {
+    event.preventDefault();
+    return;
+  }
+
+  const { first, last, pinned } = aboutBounds();
+  let surface = document.scrollingElement;
+  if (pinned) {
+    if (remainingInPanel(direction) > 1) {
+      surface = aboutViewport;
+      gesture.reading = true;
+    } else if (gesture.reading || aboutLinks[activeAboutIndex + direction]) {
+      event.preventDefault();
+      if (!gesture.reading && gesture.distance >= 12) {
+        gesture.consumed = true;
+        stepAbout(direction);
+      }
+      return;
+    }
+  }
+
   const position = surface.scrollTop;
   const end = surface.scrollHeight - surface.clientHeight;
   if (delta < 0 ? position <= 0 : position >= end) return stopScrolling();
@@ -80,14 +120,78 @@ function onWheel(event) {
   event.preventDefault();
   if (wheelMotion?.surface !== surface || (wheelMotion.target - position) * delta < 0) {
     stopScrolling();
-    wheelMotion = { surface, position, target: position, time: performance.now() };
+    wheelMotion = { surface, position, target: position, time: now };
   }
-  // Bound queued travel during a fast trackpad gesture.
-  const limit = activeSection.section === aboutSection ? Math.min(aboutStepLength(), innerHeight * .8) : innerHeight * .8;
+  const limit = innerHeight * .8;
   wheelMotion.target = Math.max(0, position - limit,
     Math.min(end, position + limit, wheelMotion.target + delta));
-  if (!scrollFrame) scrollFrame = requestAnimationFrame(glideWheel);
+  // Land on the first/last panel before accepting another gesture.
+  if (!pinned && ((position < first && wheelMotion.target >= first) ||
+                  (position > last && wheelMotion.target <= last))) {
+    wheelMotion.target = direction > 0 ? first : last;
+    gesture.consumed = true;
+  }
+  if (detailsReducedMotion.matches) {
+    surface.scrollTo({ top: wheelMotion.target, behavior: 'instant' });
+    stopScrolling();
+  } else if (!scrollFrame) scrollFrame = requestAnimationFrame(glideWheel);
 }
+
+function stepAbout(direction) {
+  stopScrolling();
+  goToAboutPanel(activeAboutIndex + direction, true);
+}
+
+// Let long panels and the horizontal Education carousel scroll natively.
+// At a panel edge, take at most one step per finger contact.
+let swipe;
+window.addEventListener('touchstart', event => {
+  gesture = undefined;
+  if (event.touches.length !== 1) {
+    swipe = undefined;
+    return;
+  }
+  const { clientX, clientY } = event.touches[0];
+  const { first, last, pinned } = aboutBounds();
+  swipe = { clientX, clientY, pinned, first, last, start: window.scrollY };
+}, { passive: true });
+
+window.addEventListener('touchmove', event => {
+  if (!swipe?.pinned || !event.cancelable || event.touches.length !== 1) return;
+  const dy = swipe.clientY - event.touches[0].clientY;
+  if (Math.abs(dy) <= Math.abs(swipe.clientX - event.touches[0].clientX)) return;
+  const direction = Math.sign(dy);
+  if (!swipe.mode) {
+    if (remainingInPanel(direction) > 1) swipe.mode = 'read';
+    else swipe.mode = aboutLinks[activeAboutIndex + direction] ? 'step' : 'leave';
+  }
+  if (swipe.mode === 'read' || swipe.mode === 'leave') return;
+  event.preventDefault();
+  if (swipe.mode === 'step' && Math.abs(dy) >= 32 && aboutLinks[activeAboutIndex + direction]) {
+    swipe.mode = 'done';
+    stepAbout(direction);
+  }
+}, { passive: false });
+
+function clearGesture() {
+  swipe = undefined;
+  gesture = undefined;
+}
+for (const type of ['click', 'keydown', 'popstate', 'touchcancel']) {
+  window.addEventListener(type, clearGesture, { capture: true });
+}
+window.addEventListener('scroll', () => {
+  if (!swipe) return;
+  // Stop native touch momentum at the entrance or end of a long panel.
+  const { first, last, start, mode } = swipe;
+  let boundary;
+  if (mode === 'read') boundary = start;
+  else if (start < first - 2 && window.scrollY >= first) boundary = first;
+  else if (start > last + 2 && window.scrollY <= last) boundary = last;
+  if (boundary !== undefined && Math.abs(window.scrollY - boundary) > 1) {
+    window.scrollTo({ top: boundary, behavior: 'instant' });
+  }
+}, { passive: true });
 
 window.addEventListener('wheel', onWheel, { passive: false });
 for (const type of ['pointerdown', 'touchstart', 'keydown', 'click', 'popstate', 'pagehide']) {
@@ -99,7 +203,7 @@ function glideTo(target) {
   stopScrolling();
   navigationTarget = target;
   const start = window.scrollY;
-  const top = target === document.body ? 0 :
+  const top = target.id === 'portfolio' ? 0 :
     target.getBoundingClientRect().top + start - detailsHeader.offsetHeight;
   const distance = top - start;
   const duration = Math.min(1450, 480 + Math.abs(distance) * .22);
@@ -115,7 +219,7 @@ function glideTo(target) {
     if (t < 1) scrollFrame = requestAnimationFrame(advance);
     else {
       stopScrolling();
-      target.focus({ preventScroll: true });
+      (target.id === 'portfolio' ? coverTitle : target).focus({ preventScroll: true });
     }
   }
   scrollFrame = requestAnimationFrame(advance);
@@ -153,9 +257,6 @@ function showAboutPanel(index, { fromScroll = false } = {}) {
 function updateNavigation() {
   navigationFrame = 0;
   const bounds = details.getBoundingClientRect();
-  const progress = bounds.bottom <= window.innerHeight + 1 ? 1 :
-    Math.max(0, (window.innerHeight - bounds.top) / bounds.height);
-  readingProgress.style.transform = `scaleX(${progress})`;
   backToTop.classList.toggle('is-visible', bounds.top <= 1);
   const headerBottom = detailsHeader.offsetHeight + 2;
   const current = detailLinks.findLast(item => item.section.getBoundingClientRect().top <= headerBottom)
@@ -167,12 +268,19 @@ function updateNavigation() {
     activeSection = current;
   }
 
-  // Passing through About on a menu jump shouldn't flash the intervening tabs.
-  if (current.section !== aboutSection || navigationTarget) return;
+  if (!navigationTarget) {
+    const offset = detailsHeader.offsetHeight - aboutSection.getBoundingClientRect().top;
+    const index = Math.min(aboutLinks.length - 1, Math.max(0, Math.round(offset / aboutStepLength())));
+    // Prepare the right panel before it re-enters from either side.
+    showAboutPanel(index, { fromScroll: current.section === aboutSection });
+    if (current.section.id === 'works' && aboutViewport.scrollTop) aboutViewport.scrollTop = 0;
+  }
 
-  const offset = Math.max(0, detailsHeader.offsetHeight - aboutSection.getBoundingClientRect().top);
-  const index = Math.min(aboutLinks.length - 1, Math.round(offset / aboutStepLength()));
-  showAboutPanel(index, { fromScroll: true });
+  // Use chapter landmarks so filtering project cards never shifts the line.
+  const milestones = aboutLinks.length + 3;
+  const completed = current.section.id === 'contact' ? milestones :
+    current.section === aboutSection ? 3 + activeAboutIndex : 2;
+  readingProgress.style.transform = `scaleX(${completed / milestones})`;
 }
 
 function scheduleNavigation() {
@@ -197,11 +305,11 @@ function revealDetails(element, previousAnimation, offset = 6, duration = 360) {
   ], { duration, easing });
 }
 
-function goToAboutPanel(index) {
-  const start = aboutSection.getBoundingClientRect().top + window.scrollY - detailsHeader.offsetHeight;
-  window.scrollTo({ top: start + index * aboutStepLength(), behavior: 'instant' });
-  showAboutPanel(index);
-  aboutViewport.scrollTop = 0;
+function goToAboutPanel(index, fromScroll = false) {
+  const top = aboutBounds().first + index * aboutStepLength();
+  window.scrollTo({ top, behavior: 'instant' });
+  showAboutPanel(index, { fromScroll });
+  if (!fromScroll) aboutViewport.scrollTop = 0;
   scheduleNavigation();
 }
 

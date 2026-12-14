@@ -104,6 +104,7 @@ button:enabled { cursor: pointer; }
   background: var(--details-pink);
   transform: scaleX(0);
   transform-origin: left;
+  transition: transform 460ms var(--motion-glide);
   pointer-events: none;
 }
 .back-to-top {
