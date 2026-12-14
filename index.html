@@ -11,7 +11,7 @@
   <script src="letter.js" defer></script>
   <script src="app.js" defer></script>
 </head>
-<body id="top">
+<body id="top" tabindex="-1">
   <a class="skip" href="#works">프로젝트 목록으로 건너뛰기</a>
   <main>
     <section class="letter-story" aria-label="포트폴리오 인트로">
@@ -72,8 +72,9 @@
             <a href="#contact">CONTACT</a>
           </nav>
         </div>
+        <div class="reading-progress" aria-hidden="true"></div>
       </header>
-      <section class="detail-section works" id="works" aria-labelledby="works-title">
+      <section class="detail-section works" id="works" tabindex="-1" aria-labelledby="works-title">
         <div class="detail-wrap">
           <div class="detail-section-heading">
             <h2 id="works-title"><img src="design/project-title.svg" width="134" height="63" alt="Project"></h2>
@@ -173,7 +174,7 @@
           </div>
         </div>
       </section>
-      <section class="detail-section about" id="about" aria-labelledby="about-title">
+      <section class="detail-section about" id="about" tabindex="-1" aria-labelledby="about-title">
         <div class="about-scene">
           <div class="detail-wrap detail-section-heading about-navigation">
             <h2 id="about-title"><img src="design/about-title.svg" width="125" height="49" alt="About"></h2>
@@ -271,7 +272,7 @@
           </div>
         </div>
       </section>
-      <section class="detail-section contact" id="contact" aria-labelledby="contact-title">
+      <section class="detail-section contact" id="contact" tabindex="-1" aria-labelledby="contact-title">
         <div class="detail-wrap">
           <div class="detail-section-heading">
             <h2 id="contact-title"><img src="design/contact-title.svg" width="167" height="43" alt="Contact me"></h2>
@@ -300,6 +301,11 @@
           </div>
         </div>
       </section>
+      <a class="back-to-top" href="#top" aria-label="맨 위로 돌아가기">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20V4m-7 7 7-7 7 7"/>
+        </svg>
+      </a>
     </div>
   </main>
 </body>
