@@ -142,9 +142,12 @@ button:enabled { cursor: pointer; }
 }
 .details-nav { display: flex; align-items: center; gap: clamp(12px, 5.49vw - 9.41px, 96px); }
 .details-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding-block: .5em;
   color: rgb(249 249 249 / 80%);
-  font-size: var(--header-type);
+  font-size: calc(var(--header-type) - clamp(2px, .2vw, 4px));
   line-height: 1.125;
   transition: color var(--motion-ui) var(--motion-glide);
 }
@@ -670,7 +673,11 @@ button:enabled { cursor: pointer; }
   .work-copy > div:first-child { max-width: none; }
   .profile-panel, .contact-layout, .career-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-panel { row-gap: 64px; }
-  .profile-card { width: min(100%, 390px); justify-self: center; }
+  .profile-card { width: min(100%, 310px); justify-self: center; }
+  .profile-picture {
+    width: min(100%, 100vw - 4 * var(--detail-gutter));
+    margin-inline: auto;
+  }
   .profile-card figcaption { margin-top: 15px; }
   .profile-copy { max-width: none; gap: 28px; }
   .skills-grid, .career-grid { gap: 20px; }
