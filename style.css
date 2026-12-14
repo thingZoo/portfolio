@@ -71,8 +71,22 @@ button:enabled { cursor: pointer; }
   --details-cream: #f3e5d5;
   --details-glass: rgb(56 27 29 / 30%);
   --details-copy: "Arita Dotum", "Pretendard Variable", sans-serif;
-  background: var(--details-brown) url("design/paper-texture.png") center top / 100% auto repeat-y;
+  isolation: isolate;
+  background: var(--details-brown);
   color: var(--details-ink);
+}
+/* One continuous sheet behind Project and About. Overscan the 16:9 artwork
+   slightly so its light bottom pixel row stays outside the viewport. */
+.portfolio-details::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  display: block;
+  height: 100lvh;
+  margin-bottom: -100lvh;
+  background: url("design/paper-texture.png") center / max(102%, 182lvh) auto no-repeat;
+  pointer-events: none;
 }
 .detail-wrap { width: min(calc(100% - 2 * var(--detail-gutter)), 1528px); margin-inline: auto; }
 
@@ -311,7 +325,6 @@ button:enabled { cursor: pointer; }
 .about, .contact { padding-block: calc(106 * var(--design-unit)) calc(96 * var(--design-unit)); }
 .about {
   --about-scroll-step: clamp(300px, 76svh, 680px);
-  background: var(--details-brown);
 }
 .about-navigation {
   flex: none;
@@ -342,7 +355,6 @@ button:enabled { cursor: pointer; }
   flex-direction: column;
   height: calc(100svh - var(--details-header-height));
   padding-top: clamp(18px, 4.5svh, 64px);
-  background: var(--details-brown) url("design/paper-texture.png") center / cover;
 }
 .has-scroll-panels .about-viewport {
   flex: 1;
@@ -361,6 +373,7 @@ button:enabled { cursor: pointer; }
   column-gap: clamp(20px, 5vw, 96px);
 }
 .profile-card {
+  container-type: inline-size;
   width: min(100%, calc(488 * var(--design-unit)));
   margin: 0;
 }
@@ -385,9 +398,10 @@ button:enabled { cursor: pointer; }
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px clamp(8px, 1vw, 16px);
+  gap: 6px 1.5cqi;
+  padding-inline: 1cqi;
   margin-top: calc(28 * var(--design-unit));
-  font: 300 var(--type-14) / 1.2 var(--details-copy);
+  font: 300 min(var(--type-14), 3.75cqi) / 1.2 var(--details-copy);
 }
 .profile-copy {
   display: grid;
@@ -661,7 +675,6 @@ button:enabled { cursor: pointer; }
   .skills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .portfolio-details { background-size: auto min(105svh, 860px); }
   .reading-progress { height: 1px; }
   .has-scroll-panels .about-panel { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .detail-section { padding-block: 44px 64px; }
@@ -673,10 +686,9 @@ button:enabled { cursor: pointer; }
   .work-copy > div:first-child { max-width: none; }
   .profile-panel, .contact-layout, .career-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-panel { row-gap: 64px; }
-  .profile-card { width: min(100%, 310px); justify-self: center; }
-  .profile-picture {
-    width: min(100%, 100vw - 4 * var(--detail-gutter));
-    margin-inline: auto;
+  .profile-card {
+    width: min(310px, 100% - 2 * var(--detail-gutter));
+    justify-self: center;
   }
   .profile-card figcaption { margin-top: 15px; }
   .profile-copy { max-width: none; gap: 28px; }
