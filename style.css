@@ -262,17 +262,44 @@ button:enabled { cursor: pointer; }
   width: 100%;
   object-position: bottom;
 }
-.work-preview {
+.work-preview, .work-overlay {
   inset: 13.42% 0 auto;
   width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
-  opacity: 0;
+  opacity: var(--preview-opacity, 0);
 }
-.work-visual[data-preview-ready]:focus-visible .work-preview { opacity: 1; }
+.work-preview {
+  object-fit: cover;
+}
+.work-overlay {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 25%);
+  pointer-events: none;
+  transition: opacity 480ms var(--motion-glide);
+}
+.work-pdf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: .78em 1.15em .78em 1.4em;
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: 999px;
+  background: rgb(40 16 23 / 58%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 14%);
+  color: white;
+  font-size: calc(var(--body-size) + 2px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.work-pdf-badge svg { width: 1.25em; height: 1.25em; }
+.work-visual[data-preview-ready]:focus-visible { --preview-opacity: 1; }
 .work-visual[data-preview-ready]:focus-visible .work-lace { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
-  .work-visual[data-preview-ready]:hover .work-preview { opacity: 1; }
+  .work-visual[data-preview-ready]:hover { --preview-opacity: 1; }
   .work-visual[data-preview-ready]:hover .work-lace { opacity: 0; }
 }
 .work-labels {
@@ -320,7 +347,16 @@ button:enabled { cursor: pointer; }
   font-weight: 600;
   white-space: nowrap;
 }
-.work-link img { display: block; width: calc(24 * var(--design-unit)); height: auto; }
+.work-link--pdf { color: var(--details-pink); }
+.work-link :is(img, svg) {
+  display: block;
+  width: calc(24 * var(--design-unit));
+  height: calc(24 * var(--design-unit));
+}
+@media (pointer: coarse) {
+  .work-links { margin-top: 8px; }
+  .work-link { min-height: 44px; }
+}
 
 .about, .contact { padding-block: calc(106 * var(--design-unit)) calc(96 * var(--design-unit)); }
 .about {
