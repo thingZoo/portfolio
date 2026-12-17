@@ -458,6 +458,16 @@ for (const filter of filters) {
   });
 }
 
+// Give touch feedback on contact, before the browser recognizes a tap.
+for (const link of document.querySelectorAll('.work-link')) {
+  link.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') link.setAttribute('data-touching', '');
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    link.addEventListener(type, () => link.removeAttribute('data-touching'));
+  }
+}
+
 for (const visual of document.querySelectorAll('.work-visual')) {
   const preview = visual.querySelector('.work-preview');
   function markPreviewReady() {
