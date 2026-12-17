@@ -453,7 +453,6 @@ for (const filter of filters) {
     filters.forEach(button => button.setAttribute('aria-pressed', String(button === filter)));
     for (const card of workCards) {
       card.hidden = filter.dataset.filter !== 'all' && filter.dataset.filter !== card.dataset.category;
-      if (card.hidden) card.querySelector('.work-visual').setAttribute('aria-pressed', 'false');
     }
     workReveal = revealDetails(workGrid, workReveal);
   });
@@ -466,10 +465,6 @@ for (const visual of document.querySelectorAll('.work-visual')) {
   }
   preview.addEventListener('load', markPreviewReady);
   if (preview.complete) markPreviewReady();
-
-  visual.addEventListener('click', () => {
-    visual.setAttribute('aria-pressed', String(visual.getAttribute('aria-pressed') !== 'true'));
-  });
 }
 
 detailsReducedMotion.addEventListener('change', () => {

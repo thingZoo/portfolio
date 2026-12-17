@@ -269,8 +269,8 @@ button:enabled { cursor: pointer; }
   object-fit: cover;
   opacity: 0;
 }
-.work-visual[data-preview-ready][aria-pressed="true"] .work-preview { opacity: 1; }
-.work-visual[data-preview-ready][aria-pressed="true"] .work-lace { opacity: 0; }
+.work-visual[data-preview-ready]:focus-visible .work-preview { opacity: 1; }
+.work-visual[data-preview-ready]:focus-visible .work-lace { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
   .work-visual[data-preview-ready]:hover .work-preview { opacity: 1; }
   .work-visual[data-preview-ready]:hover .work-lace { opacity: 0; }
